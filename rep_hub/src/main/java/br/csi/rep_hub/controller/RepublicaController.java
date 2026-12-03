@@ -2,6 +2,7 @@ package br.csi.rep_hub.controller;
 
 import br.csi.rep_hub.dto.republica.RepublicaDados;
 import br.csi.rep_hub.dto.republica.RepublicaResposta;
+import br.csi.rep_hub.dto.republica.AnaliseEncerramentoResposta;
 import br.csi.rep_hub.service.RepublicaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -126,8 +127,10 @@ public class RepublicaController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Encerrar república", description = "Desativa a república, encerra suas participações e " +
-            "cancela convites utilizáveis e atribuições pendentes, preservando o histórico",
+    @Operation(summary = "Encerrar república", description = "Desativa definitivamente a república, encerra suas " +
+            "participações e cancela convites utilizáveis e atribuições pendentes. Consulte antes " +
+            "GET /republica/{id}/analise-encerramento. Pendências não impedem a ação, são preservadas " +
+            "e podem bloquear a futura desativação das contas devedoras",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "República encerrada", content = @Content),
@@ -140,5 +143,22 @@ public class RepublicaController {
     public ResponseEntity<Void> encerrar(@PathVariable Long id) {
         republicas.encerrar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/analise-encerramento")
+    @Operation(summary = "Analisar encerramento da república",
+            description = "Informa parcelas em aberto, pagamentos pendentes e o efeito irreversível " +
+                    "do encerramento antes da ação. Pendências são avisadas, mas não bloqueiam o encerramento",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Impacto do encerramento calculado",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = AnaliseEncerramentoResposta.class))),
+            @ApiResponse(responseCode = "401", description = "Autenticação necessária"),
+            @ApiResponse(responseCode = "403", description = "Permissão de administrador necessária"),
+            @ApiResponse(responseCode = "404", description = "República não encontrada")
+    })
+    public AnaliseEncerramentoResposta analisarEncerramento(@PathVariable Long id) {
+        return republicas.analisarEncerramento(id);
     }
 }

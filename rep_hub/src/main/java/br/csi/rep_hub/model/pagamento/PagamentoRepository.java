@@ -16,6 +16,7 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     Optional<Pagamento> findByUuid(UUID uuid);
     List<Pagamento> findByParcelaIdOrderByIdDesc(Long parcelaId);
     boolean existsByParcela_Despesa_IdAndStatus(Long despesaId, StatusPagamento status);
+    long countByParcela_Despesa_Republica_IdAndStatus(Long republicaId, StatusPagamento status);
 
     @Query("select coalesce(sum(p.valor), 0) from Pagamento p where p.parcela.id = :parcelaId " +
             "and p.status = br.csi.rep_hub.model.pagamento.StatusPagamento.CONFIRMADO")

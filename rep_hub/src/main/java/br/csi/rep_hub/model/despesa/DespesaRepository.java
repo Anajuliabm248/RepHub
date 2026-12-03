@@ -29,4 +29,8 @@ public interface DespesaRepository extends JpaRepository<Despesa, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Despesa d where d.uuid = :uuid")
     Optional<Despesa> bloquearPorUuid(@Param("uuid") UUID uuid);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Despesa d where d.republica.id = :republicaId order by d.id")
+    List<Despesa> bloquearPorRepublica(@Param("republicaId") Long republicaId);
 }

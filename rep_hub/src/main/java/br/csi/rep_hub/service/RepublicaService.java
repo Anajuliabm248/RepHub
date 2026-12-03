@@ -2,8 +2,14 @@ package br.csi.rep_hub.service;
 
 import br.csi.rep_hub.dto.republica.RepublicaDados;
 import br.csi.rep_hub.dto.republica.RepublicaResposta;
+import br.csi.rep_hub.dto.republica.AnaliseEncerramentoResposta;
 import br.csi.rep_hub.infra.AcessoRepublica;
 import br.csi.rep_hub.infra.UsuarioAtual;
+import br.csi.rep_hub.model.despesa.DespesaRepository;
+import br.csi.rep_hub.model.despesa.ParcelaDespesa;
+import br.csi.rep_hub.model.despesa.ParcelaDespesaRepository;
+import br.csi.rep_hub.model.pagamento.PagamentoRepository;
+import br.csi.rep_hub.model.pagamento.StatusPagamento;
 import br.csi.rep_hub.model.participacao.PapelRepublica;
 import br.csi.rep_hub.model.participacao.ParticipacaoRepublica;
 import br.csi.rep_hub.model.participacao.ParticipacaoRepublicaRepository;
@@ -18,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -30,10 +39,15 @@ public class RepublicaService {
     private final AcessoRepublica acesso;
     private final ConviteService convites;
     private final AtribuicaoTarefaService atribuicoes;
+    private final DespesaRepository despesas;
+    private final ParcelaDespesaRepository parcelas;
+    private final PagamentoRepository pagamentos;
 
     public RepublicaService(RepublicaRepository republicas, ParticipacaoRepublicaRepository participacoes,
                             UsuarioRepository usuarios, UsuarioAtual usuarioAtual, AcessoRepublica acesso,
-                            ConviteService convites, AtribuicaoTarefaService atribuicoes) {
+                            ConviteService convites, AtribuicaoTarefaService atribuicoes,
+                            DespesaRepository despesas, ParcelaDespesaRepository parcelas,
+                            PagamentoRepository pagamentos) {
         this.republicas = republicas;
         this.participacoes = participacoes;
         this.usuarios = usuarios;
@@ -41,6 +55,9 @@ public class RepublicaService {
         this.acesso = acesso;
         this.convites = convites;
         this.atribuicoes = atribuicoes;
+        this.despesas = despesas;
+        this.parcelas = parcelas;
+        this.pagamentos = pagamentos;
     }
 
     @Transactional
@@ -105,6 +122,9 @@ public class RepublicaService {
     @Transactional
     public void encerrar(Long id) {
         Republica republica = buscarParaAtualizacao(id);
+        // Pagamentos e alteracoes de rateio tambem bloqueiam a despesa. A mesma
+        // ordem torna o encerramento serializavel com essas operacoes.
+        despesas.bloquearPorRepublica(republica.getId());
         List<ParticipacaoRepublica> participacoesAtivas = participacoes.bloquearParticipacoesAtivas(
                 republica.getId(), StatusParticipacao.ATIVO);
         ParticipacaoRepublica administrador = acesso.exigirAdministrador(republica);
@@ -118,6 +138,30 @@ public class RepublicaService {
             participacao.setDataSaida(agora);
         }
         republica.setAtiva(false);
+    }
+
+    @Transactional(readOnly = true)
+    public AnaliseEncerramentoResposta analisarEncerramento(Long id) {
+        Republica republica = buscar(id);
+        acesso.exigirAdministrador(republica);
+
+        List<ParcelaDespesa> candidatas = parcelas
+                .findByDespesa_Republica_IdAndIncluidaTrueAndDespesa_DataCancelamentoIsNull(id);
+        Map<Long, BigDecimal> valoresConfirmados = new HashMap<>();
+        if (!candidatas.isEmpty()) {
+            List<Long> ids = candidatas.stream().map(ParcelaDespesa::getId).toList();
+            pagamentos.somarConfirmadosPorParcela(ids).forEach(total ->
+                    valoresConfirmados.put(total.getParcelaId(), total.getTotal()));
+        }
+
+        long parcelasEmAberto = candidatas.stream()
+                .filter(parcela -> parcela.getValor().compareTo(
+                        valoresConfirmados.getOrDefault(parcela.getId(), BigDecimal.ZERO)) > 0)
+                .count();
+        long pagamentosPendentes = pagamentos
+                .countByParcela_Despesa_Republica_IdAndStatus(id, StatusPagamento.PENDENTE);
+
+        return AnaliseEncerramentoResposta.de(parcelasEmAberto, pagamentosPendentes);
     }
 
     private RepublicaResposta aplicarAtualizacao(Republica republica, RepublicaDados dados) {

@@ -17,6 +17,8 @@ public interface ParcelaDespesaRepository extends JpaRepository<ParcelaDespesa, 
     List<ParcelaDespesa> findByParticipacaoIdOrderByIdDesc(Long participacaoId);
     List<ParcelaDespesa> findByParticipacao_Usuario_IdAndIncluidaTrueAndDespesa_DataCancelamentoIsNull(
             Long usuarioId);
+    List<ParcelaDespesa> findByDespesa_Republica_IdAndIncluidaTrueAndDespesa_DataCancelamentoIsNull(
+            Long republicaId);
     Optional<ParcelaDespesa> findByDespesaIdAndParticipacaoId(Long despesaId, Long participacaoId);
 
     @Query("select p from ParcelaDespesa p join fetch p.despesa d " +

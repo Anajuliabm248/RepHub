@@ -16,6 +16,7 @@ import br.csi.rep_hub.model.participacao.ParticipacaoRepublica;
 import br.csi.rep_hub.model.participacao.ParticipacaoRepublicaRepository;
 import br.csi.rep_hub.model.participacao.StatusParticipacao;
 import br.csi.rep_hub.model.usuario.Usuario;
+import br.csi.rep_hub.model.usuario.UsuarioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -39,22 +40,26 @@ public class PagamentoService {
     private final ParcelaDespesaRepository parcelas;
     private final DespesaRepository despesas;
     private final ParticipacaoRepublicaRepository participacoes;
+    private final UsuarioRepository usuarios;
     private final UsuarioAtual usuarioAtual;
 
     public PagamentoService(PagamentoRepository pagamentos, ParcelaDespesaRepository parcelas,
                             DespesaRepository despesas,
                             ParticipacaoRepublicaRepository participacoes,
+                            UsuarioRepository usuarios,
                             UsuarioAtual usuarioAtual) {
         this.pagamentos = pagamentos;
         this.parcelas = parcelas;
         this.despesas = despesas;
         this.participacoes = participacoes;
+        this.usuarios = usuarios;
         this.usuarioAtual = usuarioAtual;
     }
 
     @Transactional
     public PagamentoResposta cadastrar(Long parcelaId, PagamentoDados dados) {
         ParcelaDespesa referencia = buscarParcela(parcelaId);
+        bloquearContaDevedora(referencia);
         bloquearDespesa(referencia.getDespesa().getId());
         ParcelaDespesa parcela = parcelas.bloquearPorId(parcelaId)
                 .orElseThrow(this::parcelaNaoEncontrada);
@@ -64,6 +69,7 @@ public class PagamentoService {
     @Transactional
     public PagamentoResposta cadastrar(UUID parcelaUuid, PagamentoDados dados) {
         ParcelaDespesa referencia = buscarParcela(parcelaUuid);
+        bloquearContaDevedora(referencia);
         bloquearDespesa(referencia.getDespesa().getId());
         ParcelaDespesa parcela = parcelas.bloquearPorUuid(parcelaUuid)
                 .orElseThrow(this::parcelaNaoEncontrada);
@@ -297,6 +303,23 @@ public class PagamentoService {
     private Despesa bloquearDespesa(Long id) {
         return despesas.bloquearPorId(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada"));
+    }
+
+    /**
+     * Serializa a criacao de um pagamento pendente com a desativacao da conta.
+     * Sem este bloqueio, a desativacao poderia verificar que nao havia pendencias
+     * enquanto outra transacao criava uma logo em seguida.
+     */
+    private void bloquearContaDevedora(ParcelaDespesa parcela) {
+        Usuario autenticado = usuarioAtual.obter();
+        if (!parcela.getParticipacao().getUsuario().getId().equals(autenticado.getId())) {
+            throw new AccessDeniedException("Somente o devedor pode registrar ou editar o pagamento");
+        }
+        Usuario devedor = usuarios.bloquearPorId(autenticado.getId()).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+        if (!devedor.isAtivo()) {
+            throw new AccessDeniedException("Conta inativa");
+        }
     }
 
     private ParcelaDespesa buscarParcela(Long id) {
