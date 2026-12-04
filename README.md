@@ -8,6 +8,23 @@ Trabalho final de POOWeb II, utilizando Spring Boot e API REST.
 
 O **RepHub** organiza moradores, tarefas, avisos e registros financeiros de repúblicas e moradias compartilhadas, com objetivo de tornar a experiência de convivência mais simples e organizada.
 
+## Instalação
+
+1. Clone o repositório
+```
+git clone https://github.com/Anajuliabm248/RepHub.git
+```
+2. entre na pasta do projeto
+```
+cd RepHub/rep_hub
+```
+3. Construa e inicialize a aplicação
+```
+sudo docker compose up -d --build
+```
+4. Entre pelo navegador no http://localhost:8081/swagger-ui/index.html/
+5. Pelo postman utilize a base: http://localhost:8081
+
 ## Escopo e arquitetura
 
 Uma única aplicação Spring Boot, com API REST e banco PostgreSQL, organizada por funcionalidades: usuários; repúblicas e participações; convites; tarefas; avisos; financeiro.
