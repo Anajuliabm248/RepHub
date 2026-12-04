@@ -4,7 +4,6 @@ import br.csi.rep_hub.dto.pagamentos.CancelamentoPagamentoDados;
 import br.csi.rep_hub.dto.pagamentos.PagamentoDados;
 import br.csi.rep_hub.dto.pagamentos.PagamentoResposta;
 import br.csi.rep_hub.infra.UsuarioAtual;
-import br.csi.rep_hub.model.despesa.Despesa;
 import br.csi.rep_hub.model.despesa.DespesaRepository;
 import br.csi.rep_hub.model.despesa.ParcelaDespesa;
 import br.csi.rep_hub.model.despesa.ParcelaDespesaRepository;
@@ -284,7 +283,7 @@ public class PagamentoService {
 
     private BigDecimal valorConfirmado(Long parcelaId) {
         BigDecimal valor = pagamentos.somarConfirmados(parcelaId);
-        return valor == null ? ZERO : valor.setScale(2);
+        return valor == null ? ZERO : valor.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private BigDecimal dinheiro(BigDecimal valor) {
@@ -300,14 +299,17 @@ public class PagamentoService {
         }
     }
 
-    private Despesa bloquearDespesa(Long id) {
-        return despesas.bloquearPorId(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada"));
+    private void bloquearDespesa(Long id) {
+        despesas.bloquearPorId(id).orElseThrow(() ->
+                new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Despesa não encontrada"
+                ));
     }
 
     /**
-     * Serializa a criacao de um pagamento pendente com a desativacao da conta.
-     * Sem este bloqueio, a desativacao poderia verificar que nao havia pendencias
+     * Serializa a criação de um pagamento pendente com a desativacao da conta.
+     * Sem este bloqueio, a desativacao poderia verificar que não havia pendencias
      * enquanto outra transacao criava uma logo em seguida.
      */
     private void bloquearContaDevedora(ParcelaDespesa parcela) {

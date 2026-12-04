@@ -19,7 +19,6 @@ public interface ParcelaDespesaRepository extends JpaRepository<ParcelaDespesa, 
             Long usuarioId);
     List<ParcelaDespesa> findByDespesa_Republica_IdAndIncluidaTrueAndDespesa_DataCancelamentoIsNull(
             Long republicaId);
-    Optional<ParcelaDespesa> findByDespesaIdAndParticipacaoId(Long despesaId, Long participacaoId);
 
     @Query("select p from ParcelaDespesa p join fetch p.despesa d " +
             "where p.participacao.id in :participacaoIds and p.incluida = true " +
