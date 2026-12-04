@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,12 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Tag(name = "Autenticação")
 public class AutenticacaoController {
-    private final AuthenticationManager authenticationManager;
-    private final TokenServiceJWT tokens;
+    private final AuthenticationManager manager;
+    private final TokenServiceJWT tokenServiceJWT;
 
-    public AutenticacaoController(AuthenticationManager authenticationManager, TokenServiceJWT tokens) {
-        this.authenticationManager = authenticationManager;
-        this.tokens = tokens;
+    public AutenticacaoController(AuthenticationManager manager, TokenServiceJWT tokenServiceJWT) {
+        this.manager = manager;
+        this.tokenServiceJWT = tokenServiceJWT;
     }
 
     @PostMapping("/login")
@@ -38,9 +39,11 @@ public class AutenticacaoController {
             @ApiResponse(responseCode = "401", description = "E-mail, senha ou situação da conta inválidos")
     })
     public ResponseEntity<TokenResposta> login(@RequestBody @Valid LoginDados dados) {
-        Authentication autenticacao = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(dados.email(), dados.senha()));
+        Authentication autenticado = new UsernamePasswordAuthenticationToken(dados.email(), dados.senha());
+        Authentication authentication = this.manager.authenticate(autenticado);
+        UserDetails user = (UserDetails) authentication.getPrincipal();
+        String token = this.tokenServiceJWT.gerarToken(user);
 
-        return ResponseEntity.ok(new TokenResposta(tokens.gerarToken(autenticacao.getName())));
+        return ResponseEntity.ok(new TokenResposta(token));
     }
 }
