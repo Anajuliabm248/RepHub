@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: rephub
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    volumes:
+      - dados-db:/var/lib/postgresql/data
+
+  api:
+    build: .
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/rephub
+    depends_on:
+      - db
+    restart: on-failure
+
+volumes:
+  dados-db:
+
